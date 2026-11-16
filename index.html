@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LPU Campus Student Experience — Digital Campus Companion</title>
+
+  <!-- Leaflet Map CSS (Local Vendor with CDN Fallback) -->
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <!-- Custom Stylesheets -->
+  <link rel="icon" type="image/png" href="assets/lpu_logo.png">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/map.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <!-- Lucide Icons -->
+  <script src="vendor/lucide.js"></script>
+  <script>if (typeof lucide === 'undefined') document.write('<script src="https://unpkg.com/lucide@latest"><\/script>');</script>
+</head>
+<body>
+
+  <!-- Top Sticky Navigation Bar -->
+  <header class="top-navbar">
+    <div class="nav-left-group">
+      <!-- Hamburger Menu Button -->
+      <button class="menu-toggle-btn" id="btn-toggle-menu" title="Open Navigation Menu" aria-label="Open Navigation Menu">
+        ☰
+      </button>
+
+      <!-- LPU Campus Companion Branding -->
+      <a href="#" class="brand-badge" onclick="window.LPUApp.switchView('campus'); return false;">
+        <img src="assets/lpu_logo.png" alt="Lovely Professional University Logo" class="brand-logo-img">
+        <div class="brand-info">
+          <span class="brand-title">Campus Companion</span>
+          <span class="brand-sub">Lovely Professional University</span>
+        </div>
+      </a>
+    </div>
+
+    <!-- Center Navigation Tabs (Campus, Blocks, Faculty) -->
+    <nav class="nav-center-tabs">
+      <button class="nav-tab-btn active" data-view="campus">
+        <span>🗺️</span> Campus
+      </button>
+      <button class="nav-tab-btn" data-view="blocks">
+        <span>🏛️</span> Blocks (1–57)
+      </button>
+      <button class="nav-tab-btn" data-view="faculty">
+        <span>👨‍🏫</span> Faculty Portal
+      </button>
+    </nav>
+
+    <!-- Right Controls: Theme Toggle & Profile -->
+    <div class="nav-right-group">
+      <button class="nav-icon-btn" id="btn-toggle-theme" title="Switch Light / Dark Mode" aria-label="Toggle Theme">
+        <span id="theme-toggle-icon">🌙</span>
+      </button>
+
+      <button class="nav-icon-btn" title="Campus Notifications" onclick="window.LPUApp.showToast('No new campus alerts today.', 'info')">
+        🔔
+      </button>
+
+      <div class="nav-user-pill" onclick="window.LPUApp.switchView('faculty')">
+        <div class="user-avatar-small">AV</div>
+        <span>Aryan</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Slide-out Navigation Drawer -->
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="nav-drawer" id="nav-drawer">
+    <div class="drawer-header">
+      <div class="brand-badge">
+        <img src="assets/lpu_logo.png" alt="Lovely Professional University Logo" class="brand-logo-img">
+        <div class="brand-info">
+          <span class="brand-title">Campus Hub</span>
+          <span class="brand-sub">Navigation & Services</span>
+        </div>
+      </div>
+      <button class="modal-close-btn" id="btn-close-drawer">✕</button>
+    </div>
+
+    <div class="drawer-content">
+      <div class="drawer-section-title">Campus Features</div>
+      <a href="#" class="drawer-item active" data-view="campus">
+        <span>🗺️</span> Campus Map & Navigation
+      </a>
+      <a href="#" class="drawer-item" data-view="blocks">
+        <span>🏛️</span> Blocks 1 to 57 Directory
+      </a>
+      <a href="#" class="drawer-item" data-view="faculty">
+        <span>👨‍🏫</span> Faculty & Student Portal
+      </a>
+
+      <div class="drawer-divider"></div>
+      <div class="drawer-section-title">Student Life</div>
+      <a href="#" class="drawer-item" onclick="window.LPUApp.openModal('event-details-modal'); return false;">
+        <span>🎉</span> Campus Events & Fests
+      </a>
+      <a href="#" class="drawer-item" onclick="window.LPUApp.switchView('campus'); return false;">
+        <span>💬</span> Student Queries & Doubts
+      </a>
+
+      <div class="drawer-divider"></div>
+      <div class="drawer-section-title">Emergency & Help</div>
+      <div style="padding: 0.75rem 1rem; background: var(--bg-tertiary); border-radius: var(--radius-md); font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.35rem;">
+        <div><strong>🏥 Uni Hospital:</strong> 01824-517000</div>
+        <div><strong>🚨 Campus Security:</strong> 01824-500112</div>
+        <div><strong>🏢 DSW Helpdesk:</strong> Block 30, Ground Floor</div>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <div>Lovely Professional University, Phagwara, Punjab</div>
+      <div style="margin-top: 4px; font-size: 0.75rem;">Prototype v1.0 &bull; Student Companion</div>
+    </div>
+  </aside>
+
+  <!-- Main App Content Container -->
+  <main class="app-container">
+
+    <!-- ======================================================================
+         VIEW 1: CAMPUS DASHBOARD (Tri-Panel matching query.pdf layout)
+         ====================================================================== -->
+    <section class="app-view active" id="view-campus">
+      <div class="tri-panel-dashboard">
+
+        <!-- Left Panel: Campus Events -->
+        <div class="left-panel-events">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span>🎉</span> Campus Events
+            </div>
+            <span class="panel-badge">5 Active</span>
+          </div>
+
+          <div class="panel-scroll-content" id="events-panel-list">
+            <!-- Rendered by js/events.js -->
+          </div>
+        </div>
+
+        <!-- Center Panel: Interactive Map & Route Navigation -->
+        <div class="center-panel-map">
+          <div class="map-wrapper-card" id="map-wrapper-card">
+
+            <div class="map-top-bar">
+              <div class="map-title-group">
+                <span style="font-size: 1.3rem;">🧭</span>
+                <div>
+                  <div class="map-title">Campus Interactive Map</div>
+                  <div class="map-subtitle">Lovely Professional University &bull; Phagwara Campus</div>
+                </div>
+              </div>
+
+              <div class="map-actions-group">
+                <select id="osm-layer-select" class="route-select" style="font-size:0.8rem; padding:0.35rem 0.6rem; border-radius:var(--radius-sm);" title="Change Map Style">
+                  <option value="standard">🗺️ OpenStreetMap (Clean)</option>
+                  <option value="streets">🚗 High-Res Street Map</option>
+                  <option value="satellite">🛰️ Satellite Aerial View</option>
+                </select>
+
+                <button class="btn-secondary btn-sm" id="btn-map-fullscreen" title="Toggle Fullscreen">
+                  ⛶ Fullscreen
+                </button>
+
+                <a href="https://www.openstreetmap.org/#map=16/31.2545/75.7045" target="_blank" rel="noopener" class="btn-secondary btn-sm" style="font-size:0.75rem;" title="View Lovely Professional University on OpenStreetMap.org">
+                  OSM ↗
+                </a>
+              </div>
+            </div>
+
+            <!-- Embedded Route Controls: FROM and TO -->
+            <div class="route-planner-bar">
+              <div class="route-fields-row">
+                <div class="route-input-group">
+                  <span class="route-pill-badge from">FROM</span>
+                  <select id="route-from-select" class="route-select">
+                    <!-- Populated by js/map.js -->
+                  </select>
+                </div>
+
+                <button class="btn-swap-route" id="btn-route-swap" title="Swap From and To Locations">
+                  ⇄
+                </button>
+
+                <div class="route-input-group">
+                  <span class="route-pill-badge to">TO</span>
+                  <select id="route-to-select" class="route-select">
+                    <!-- Populated by js/map.js -->
+                  </select>
+                </div>
+              </div>
+
+              <div class="route-actions-row">
+                <div class="route-nav-hint">
+                  🚶 <span>Dynamic Walkway Navigation &middot; Navigates Around Buildings</span>
+                </div>
+                <button class="btn-primary btn-sm" id="btn-route-go">
+                  Navigate Route ➔
+                </button>
+              </div>
+            </div>
+
+            <!-- Route Info Banner -->
+            <div class="route-info-card" id="route-info-banner" style="display:none;">
+              <div class="route-meta">
+                <div class="route-stat">
+                  <span class="route-stat-val" id="route-dist-val">450m</span>
+                  <span class="route-stat-lbl">Distance</span>
+                </div>
+                <div class="route-stat">
+                  <span class="route-stat-val" id="route-time-val">~5 mins walk</span>
+                  <span class="route-stat-lbl">Estimated Time</span>
+                </div>
+                <div class="route-stat" style="max-width: 260px;">
+                  <span style="font-size:0.85rem; font-weight:700;" id="route-path-summary">Block 27 ➔ Uni Mall</span>
+                  <span class="route-stat-lbl">Optimal Pedestrian Route</span>
+                </div>
+              </div>
+              <button class="btn-secondary btn-sm" onclick="window.LPUApp.speakDirections()">
+                🔊 Spoken Turn-by-Turn
+              </button>
+            </div>
+
+            <!-- Leaflet Map Container -->
+            <div class="map-canvas-container">
+              <div class="map-hud-overlay">
+                <div style="display:flex; gap:6px; background:rgba(255,255,255,0.92); backdrop-filter:blur(6px); padding:4px; border-radius:var(--radius-full); border:1px solid var(--border-subtle); box-shadow:var(--shadow-md);">
+                  <button class="map-chip-filter active" id="filter-all" onclick="window.LPUApp.filterMarkers('all')">📍 All</button>
+                  <button class="map-chip-filter" id="filter-landmarks" onclick="window.LPUApp.filterMarkers('landmarks')">⭐ Key Places</button>
+                  <button class="map-chip-filter" id="filter-blocks" onclick="window.LPUApp.filterMarkers('blocks')">🏛️ Blocks 1–57</button>
+                </div>
+              </div>
+              <div id="campus-map"></div>
+            </div>
+
+            <!-- Bottom Search Bar with Microphone Voice Input (Floating Sticky on Screen with Scroll Animation) -->
+            <div class="map-bottom-search" id="map-bottom-search">
+              <span class="search-leading-icon">🔍</span>
+              <input type="text" id="map-bottom-search-input" class="map-search-input" 
+                placeholder="Search any campus location (e.g. Uni Mall, Block 27, University Hospital, Library)...">
+              <button class="search-mic-btn" id="btn-voice-search" title="Click to Speak / Voice Search">
+                🎙️
+              </button>
+            </div>
+            <div class="map-bottom-search-placeholder"></div>
+
+          </div>
+        </div>
+
+        <!-- Right Panel: Student Queries & Peer Forum -->
+        <div class="right-panel-queries">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span>💬</span> Queries & Issues
+            </div>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn-flag-issue" id="btn-open-flag-issue" title="Flag a campus issue (Garbage, Lift, Bad Food, etc.)">
+                🚩 Flag Issue
+              </button>
+              <button class="btn-primary btn-sm" id="btn-open-ask-query">
+                + Ask Doubt
+              </button>
+            </div>
+          </div>
+
+          <!-- Category / Type Filter Chips -->
+          <div class="query-filter-chips" id="query-filter-chips">
+            <!-- Rendered dynamically by js/queries.js -->
+          </div>
+
+          <div class="panel-scroll-content" id="queries-panel-list">
+            <!-- Rendered by js/queries.js -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         VIEW 2: BLOCKS 1 TO 57 EXPLORER (Matching query.pdf pages 2 & 3)
+         ====================================================================== -->
+    <section class="app-view" id="view-blocks">
+      <div class="blocks-view-container">
+
+        <div class="blocks-header-bar">
+          <div class="blocks-title-wrap">
+            <h1 style="font-size: 1.5rem; font-weight: 800;">Campus Blocks Directory</h1>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">
+              Browse all 57 university blocks, departments, floors, and live classroom vacancies
+            </p>
+          </div>
+
+          <!-- Pagination & Controls (1 OF 2 / 2 OF 2 matching wireframe) -->
+          <div class="blocks-pagination-controls">
+            <button class="pagination-btn" id="btn-prev-page">
+              ◀ PREV
+            </button>
+            <span class="pagination-indicator" id="blocks-page-indicator">
+              1 OF 2
+            </span>
+            <button class="pagination-btn" id="btn-next-page">
+              NEXT ▶
+            </button>
+            <button class="btn-secondary btn-sm" id="btn-toggle-blocks-view">
+              View All 57
+            </button>
+          </div>
+
+          <!-- Search Filter -->
+          <div class="blocks-search-filter">
+            <input type="text" id="blocks-search-input" class="blocks-search-input"
+              placeholder="Filter blocks (e.g. 34, Law, CSE, 27)...">
+          </div>
+        </div>
+
+        <!-- 10 columns grid for Blocks 1 to 57 -->
+        <div class="blocks-grid" id="blocks-grid">
+          <!-- Rendered by js/blocks.js -->
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         VIEW 3: BLOCK DETAILS & CLASSROOM AVAILABILITY (Green / Red Dots)
+         ====================================================================== -->
+    <section class="app-view" id="view-block-details">
+      <div class="block-details-view">
+
+        <!-- Back Button -->
+        <div>
+          <button class="btn-secondary btn-sm" onclick="window.LPUApp.switchView('blocks')">
+            ← Back to All Blocks
+          </button>
+        </div>
+
+        <!-- Building Spec Banner -->
+        <div class="block-banner-card">
+          <div class="block-banner-info">
+            <div style="font-size: 0.8rem; font-weight: 700; color: var(--brand-primary); text-transform: uppercase;">
+              Academic Building Overview
+            </div>
+            <div class="block-banner-title">
+              <span id="detail-block-name">Block 1</span>
+              <span class="panel-badge" id="detail-block-vacant-meta">🟢 14 Vacant Classrooms Now</span>
+            </div>
+            <div style="font-size: 0.95rem; font-weight: 600; color: var(--text-secondary);" id="detail-block-school">
+              School of Computer Science & Engineering
+            </div>
+            <div class="block-banner-meta" style="margin-top: 6px;">
+              <span id="detail-block-floors-meta">🏢 8 Floors</span>
+              <span id="detail-block-elevators-meta">🛗 4 High-Speed Elevators</span>
+              <span id="detail-block-dean-meta">🚪 Dean Office: Floor 2</span>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 0.75rem;">
+            <button class="btn-primary" onclick="window.LPUApp.navigateTo(document.getElementById('detail-block-name').textContent)">
+              🧭 Navigate to this Block
+            </button>
+          </div>
+        </div>
+
+        <!-- Floor Navigation Bar -->
+        <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+          <div style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+            Select Building Floor:
+          </div>
+          <div class="floors-tabs-bar" id="floors-tabs-bar">
+            <!-- Rendered by js/blocks.js -->
+          </div>
+        </div>
+
+        <!-- Classroom Header & Vacancy Toggle -->
+        <div class="classrooms-section-header">
+          <h2 style="font-size: 1.2rem; font-weight: 800;" id="floor-rooms-heading">
+            Classrooms on this Floor
+          </h2>
+
+          <label class="classrooms-filter-toggle">
+            <input type="checkbox" id="toggle-vacant-only" style="width: 16px; height: 16px; accent-color: var(--status-available);">
+            <span>Show only vacant classrooms (🟢 Green dots)</span>
+          </label>
+        </div>
+
+        <!-- Classrooms Grid (Green / Red Dots) -->
+        <div class="classrooms-grid" id="classrooms-grid">
+          <!-- Rendered by js/blocks.js -->
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         VIEW 4: FACULTY & STUDENT PORTAL WITH MPIN AUTH
+         ====================================================================== -->
+    <section class="app-view" id="view-faculty">
+      <div class="faculty-portal-view">
+
+        <!-- Role Switcher Banner -->
+        <div class="role-switcher-banner">
+          <div>
+            <h2 style="font-size: 1.25rem; font-weight: 800;">Faculty & Student Academic Portal</h2>
+            <p style="font-size: 0.82rem; color: var(--text-muted);">
+              Manage consultations, office hours, and student meeting requests
+            </p>
+          </div>
+
+          <div class="role-pills-group">
+            <button class="role-pill-btn active" id="role-pill-faculty">
+              👨‍🏫 Faculty Portal
+            </button>
+            <button class="role-pill-btn" id="role-pill-student">
+              🎓 Student Portal
+            </button>
+          </div>
+        </div>
+
+        <!-- Authentication Card (1st Login Password -> 4-Digit MPIN -> Fast MPIN Login) -->
+        <div class="auth-card-container" id="auth-card-container">
+          <!-- Rendered by js/auth.js -->
+        </div>
+
+        <!-- Faculty Dashboard (Visible after Faculty login) -->
+        <div id="faculty-dashboard-container" style="display:none;">
+          <!-- Rendered by js/faculty.js -->
+        </div>
+
+        <!-- Student Dashboard (Visible after Student login) -->
+        <div id="student-dashboard-container" style="display:none;">
+          <!-- Rendered by js/faculty.js -->
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================
+       FLOATING AI ASSISTANT ROBOT MASCOT & DRAWER (matching query.pdf)
+       ======================================================================== -->
+  <div class="ai-mascot-fab" id="ai-mascot-fab" title="Talk with LPU Campus AI Assistant">
+    <div class="ai-avatar-circle">🤖</div>
+    <span class="ai-fab-label">Ask Campus AI</span>
+  </div>
+
+  <div class="ai-chat-drawer" id="ai-chat-drawer">
+    <div class="ai-chat-header">
+      <div style="display: flex; align-items: center; gap: 0.6rem;">
+        <span style="font-size: 1.4rem;">🤖</span>
+        <div>
+          <div style="font-weight: 800; font-size: 0.95rem;">LPU Campus AI</div>
+          <div style="font-size: 0.72rem; opacity: 0.9;">Always active & ready to assist</div>
+        </div>
+      </div>
+      <button class="modal-close-btn" id="btn-close-ai-drawer" style="color:white; border-color:rgba(255,255,255,0.3);">✕</button>
+    </div>
+
+    <div class="ai-chat-messages" id="ai-chat-messages">
+      <!-- Rendered by js/ai-assistant.js -->
+    </div>
+
+    <!-- Suggestion Chips -->
+    <div class="ai-chips-container">
+      <button class="ai-chip" data-prompt="Where is Block 27?">📍 Where is Block 27?</button>
+      <button class="ai-chip" data-prompt="How to reach Uni Mall?">🍔 Reach Uni Mall</button>
+      <button class="ai-chip" data-prompt="Which classrooms are currently empty?">🟢 Empty Classrooms</button>
+      <button class="ai-chip" data-prompt="Where is the University Hospital?">🏥 Hospital Helpline</button>
+      <button class="ai-chip" data-prompt="Where is Dr. Rajesh Sharma?">👨‍🏫 Find Faculty</button>
+    </div>
+
+    <div class="ai-chat-input-bar">
+      <input type="text" id="ai-chat-input" class="ai-chat-input" placeholder="Ask anything about LPU campus...">
+      <button class="ai-chat-send" id="btn-ai-send" title="Send message">➔</button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODALS
+       ======================================================================== -->
+
+  <!-- Event Details Modal -->
+  <div class="modal-backdrop" id="event-details-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title" id="event-modal-title">Event Details</h3>
+        <button class="modal-close-btn" onclick="window.LPUApp.closeModal('event-details-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="event-modal-body">
+        <!-- Rendered by js/events.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Ask Query Modal -->
+  <div class="modal-backdrop" id="ask-query-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">Ask a Campus Question</h3>
+        <button class="modal-close-btn" onclick="window.LPUApp.closeModal('ask-query-modal')">✕</button>
+      </div>
+      <form id="ask-query-form">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+          <div>
+            <label style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+              Your Question
+            </label>
+            <textarea id="new-query-text" required rows="3"
+              style="width:100%; padding:0.65rem; border-radius:var(--radius-md); border:1px solid var(--border-subtle); background:var(--bg-tertiary); color:var(--text-primary); margin-top:4px;"
+              placeholder="e.g. Which lab in Block 34 has Ubuntu installed?"></textarea>
+          </div>
+          <div>
+            <label style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+              Tags (comma-separated)
+            </label>
+            <input type="text" id="new-query-tags"
+              style="width:100%; padding:0.65rem; border-radius:var(--radius-md); border:1px solid var(--border-subtle); background:var(--bg-tertiary); color:var(--text-primary); margin-top:4px;"
+              placeholder="Block 34, Labs, Linux" value="Campus, Academics">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="window.LPUApp.closeModal('ask-query-modal')">Cancel</button>
+          <button type="submit" class="btn-primary">Post Question</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Flag Campus Issue Modal (Garbage, Lift, Bad Mess Food, Maintenance) -->
+  <div class="modal-backdrop" id="flag-issue-modal">
+    <div class="modal-box" style="max-width: 540px;">
+      <div class="modal-header" style="background: rgba(239, 68, 68, 0.06); border-bottom: 1px solid rgba(239, 68, 68, 0.2);">
+        <div>
+          <h3 class="modal-title" style="color: #ef4444; display: flex; align-items: center; gap: 0.45rem;">
+            <span>🚩</span> Flag a Campus Issue
+          </h3>
+          <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">
+            Report garbage, lift breakdown, bad mess food, or facilities issues to Campus Administration
+          </p>
+        </div>
+        <button class="modal-close-btn" onclick="window.LPUApp.closeModal('flag-issue-modal')">✕</button>
+      </div>
+
+      <form id="flag-issue-form" style="display: flex; flex-direction: column; margin: 0;">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.85rem; max-height: 54vh; overflow-y: auto; padding: 1rem 1.25rem;">
+          
+          <!-- Category Selector -->
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 4px;">
+              Issue Category <span style="color: #ef4444;">*</span>
+            </label>
+            <select id="issue-category-select" required class="route-select" style="width: 100%; padding: 0.65rem; border-radius: var(--radius-md);">
+              <option value="garbage">🗑️ Garbage & Cleanliness (Trash overspill, washrooms, grounds)</option>
+              <option value="lift">🛗 Lift & Elevator Issue (Stuck, door sensor, erratic buttons)</option>
+              <option value="mess">🍲 Mess & Canteen Food Quality (Cold food, undercooked, hygiene)</option>
+              <option value="water">💧 Drinking Water / RO Cooler (Warm water, leakage, filter alarm)</option>
+              <option value="electricity">❄️ AC, Projector & Electrical (AC down, flickering light, projector)</option>
+              <option value="wifi">📶 Campus Wi-Fi & Internet (Dead zone, network drop)</option>
+              <option value="safety">🚨 Safety & Infrastructure (Broken stairs, walkway lighting)</option>
+              <option value="other">📌 Other Campus Concern</option>
+            </select>
+          </div>
+
+          <!-- Campus Location & Floor -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;">
+            <div>
+              <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 4px;">
+                Campus Location <span style="color: #ef4444;">*</span>
+              </label>
+              <select id="issue-block-select" required class="route-select" style="width: 100%; padding: 0.65rem; border-radius: var(--radius-md);">
+                <option value="Block 34">Block 34 (Computer Science)</option>
+                <option value="Block 28">Block 28 (Academic Block)</option>
+                <option value="Block 27">Block 27 (Mechanical & ECE)</option>
+                <option value="Block 38">Block 38 (Innovation Labs)</option>
+                <option value="Block 1">Block 1 (Management)</option>
+                <option value="Block 36">Block 36 (Biotechnology)</option>
+                <option value="Block 30">Block 30 (DSW Student Welfare)</option>
+                <option value="Uni Mall">Uni Mall / Commercial Hub</option>
+                <option value="Central Library">Central Library</option>
+                <option value="Baldev Raj Mittal Unipolis">Baldev Raj Mittal Unipolis</option>
+                <option value="Boys Hostel 4 (BH-4)">Boys Hostel 4 (BH-4)</option>
+                <option value="Boys Hostel 1 (BH-1)">Boys Hostel 1 (BH-1)</option>
+                <option value="Girls Hostel 1 (GH-1)">Girls Hostel 1 (GH-1)</option>
+                <option value="University Hospital">University Hospital</option>
+                <option value="Sports Complex">Indoor Sports Complex</option>
+                <option value="Campus Walkway">Campus Walkway / Promenade</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 4px;">
+                Floor / Specific Spot <span style="color: #ef4444;">*</span>
+              </label>
+              <input type="text" id="issue-spot-input" required
+                style="width: 100%; padding: 0.65rem; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-primary);"
+                placeholder="e.g. 4th Floor Lift C or Mess Hall 2">
+            </div>
+          </div>
+
+          <!-- Issue Summary -->
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 4px;">
+              Issue Headline / Summary <span style="color: #ef4444;">*</span>
+            </label>
+            <input type="text" id="issue-title-input" required
+              style="width: 100%; padding: 0.65rem; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-primary);"
+              placeholder="e.g. Garbage bin overflowing near Block 34 cafeteria walkway">
+          </div>
+
+          <!-- Detailed Description -->
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 4px;">
+              Detailed Description <span style="color: #ef4444;">*</span>
+            </label>
+            <textarea id="issue-desc-input" rows="3" required
+              style="width: 100%; padding: 0.65rem; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-primary);"
+              placeholder="Describe the issue, severity, and any health or safety hazard..."></textarea>
+          </div>
+
+          <!-- Urgency & Reporter Role -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;">
+            <div>
+              <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 4px;">
+                Urgency Level
+              </label>
+              <select id="issue-urgency-select" class="route-select" style="width: 100%; padding: 0.65rem; border-radius: var(--radius-md);">
+                <option value="normal">🟢 Normal (Within 24 Hours)</option>
+                <option value="high" selected>🟠 High (Same-Day Response)</option>
+                <option value="urgent">🔴 Urgent (Immediate Action)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 4px;">
+                Reporting As
+              </label>
+              <select id="issue-reporter-role" class="route-select" style="width: 100%; padding: 0.65rem; border-radius: var(--radius-md);">
+                <option value="Student">Student (Aryan Verma)</option>
+                <option value="Faculty">Faculty Member</option>
+                <option value="Hosteller">Hostel Resident</option>
+                <option value="Anonymous">Anonymous</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Simulated Attachment Note -->
+          <div style="padding: 0.5rem 0.75rem; background: var(--bg-tertiary); border-radius: var(--radius-md); font-size: 0.75rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem; border: 1px dashed var(--border-subtle);">
+            <span>📸</span>
+            <span>Simulated photo attachment ready &bull; Ticket will be escalated to Campus Estate & Maintenance Office.</span>
+          </div>
+
+        </div>
+
+        <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" class="btn-secondary" onclick="window.LPUApp.closeModal('flag-issue-modal')">Cancel</button>
+          <button type="submit" class="btn-primary" style="background: #ef4444; border-color: #ef4444;">
+            🚩 Submit & Generate Ticket
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Book Meeting with Faculty Modal -->
+  <div class="modal-backdrop" id="book-meeting-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">Request Faculty Consultation</h3>
+        <button class="modal-close-btn" onclick="window.LPUApp.closeModal('book-meeting-modal')">✕</button>
+      </div>
+      <form id="book-meeting-form">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+          <input type="hidden" id="book-faculty-id">
+          <div>
+            <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+              Faculty Member
+            </div>
+            <div id="book-faculty-name-display" style="font-weight: 800; font-size: 1.1rem; color: var(--brand-primary); margin-top: 2px;">
+              Dr. Rajesh Sharma
+            </div>
+          </div>
+
+          <div>
+            <label style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+              Select Available Free Slot
+            </label>
+            <select id="book-slot-select" required class="route-select" style="width:100%; margin-top:4px; padding:0.65rem;">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+              Academic Doubt / Meeting Topic
+            </label>
+            <textarea id="book-reason-input" required rows="3"
+              style="width:100%; padding:0.65rem; border-radius:var(--radius-md); border:1px solid var(--border-subtle); background:var(--bg-tertiary); color:var(--text-primary); margin-top:4px;"
+              placeholder="e.g. Clarification on Operating Systems concurrency and semaphore synchronization question."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="window.LPUApp.closeModal('book-meeting-modal')">Cancel</button>
+          <button type="submit" class="btn-primary">Submit Request</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Leaflet Map JS (Local Vendor with CDN Fallback) -->
+  <script src="vendor/leaflet.js"></script>
+  <script>
+    if (typeof L === 'undefined') {
+      document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>');
+    }
+  </script>
+
+  <!-- Application Script (Standalone, works via file:// and http://) -->
+  <script src="js/bundle.js"></script>
+
+</body>
+</html>
